@@ -242,7 +242,7 @@ class TvActivity : Activity() {
     private fun guncelYaz(asama: Guncelleyici.Asama, mesaj: String) {
         (guncelSatir.tag as TextView).text = when (asama) {
             Guncelleyici.Asama.YOK -> "Yeni sürüm var mı diye bak"
-            Guncelleyici.Asama.HAZIR -> "$mesaj, kurmak için OK'a bas"
+            Guncelleyici.Asama.HAZIR -> if (mesaj.endsWith("hazır")) "$mesaj, kurmak için OK'a bas" else mesaj
             else -> mesaj
         }
     }
