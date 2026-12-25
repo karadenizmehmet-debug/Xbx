@@ -11,8 +11,9 @@ android {
         applicationId = "com.karadeniz.altyazi"
         minSdk = 30
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.22.1"
+        // CI her derlemede artırır; uygulama yeni sürümü bu koddan anlar
+        versionCode = (System.getenv("SURUM_KODU") ?: "1000").toInt()
+        versionName = "0.23.0"
         ndk { abiFilters += "arm64-v8a" }
     }
 

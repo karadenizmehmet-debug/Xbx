@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Altyazi" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#8AB4FF</item>
-        <item name="colorOnPrimary">#07224F</item>
-        <item name="colorPrimaryContainer">#1D3A78</item>
-        <item name="colorOnPrimaryContainer">#DBE7FF</item>
-        <item name="colorSecondaryContainer">#2A3350</item>
-        <item name="colorOnSecondaryContainer">#DCE3F5</item>
-        <item name="colorSurface">#171B24</item>
-        <item name="colorOnSurface">#E6E9F1</item>
-        <item name="colorSurfaceVariant">#262C3A</item>
-        <item name="colorOnSurfaceVariant">#A9B2C3</item>
-        <item name="colorOutline">#6B7488</item>
-        <item name="colorOutlineVariant">#2C3342</item>
-        <item name="android:colorBackground">#0E1117</item>
-        <item name="android:windowBackground">#0E1117</item>
+        <item name="colorPrimary">#A9A6FF</item>
+        <item name="colorOnPrimary">#17144A</item>
+        <item name="colorPrimaryContainer">#2E2B66</item>
+        <item name="colorOnPrimaryContainer">#E4E3FF</item>
+        <item name="colorSecondaryContainer">#2E2B55</item>
+        <item name="colorOnSecondaryContainer">#E4E3FF</item>
+        <item name="colorSurface">#1C1B24</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorSurfaceVariant">#2D2C38</item>
+        <item name="colorOnSurfaceVariant">#A8A7B6</item>
+        <item name="colorOutline">#6D6C7C</item>
+        <item name="colorOutlineVariant">#35343F</item>
+        <item name="android:colorBackground">#08070D</item>
+        <item name="android:windowBackground">#08070D</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
