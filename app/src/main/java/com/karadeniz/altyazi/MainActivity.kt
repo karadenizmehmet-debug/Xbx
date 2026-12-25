@@ -19,6 +19,7 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -47,7 +48,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var durumNokta: View
     private lateinit var sonYazi: TextView
     private lateinit var tvSonuc: TextView
-    private lateinit var baslatDugme: MaterialButton
+    private lateinit var orijinalYazi: TextView
+    private lateinit var baslatDugme: ImageButton
+    private lateinit var baslatYazi: TextView
+    private lateinit var guncelSerit: LinearLayout
+    private lateinit var guncelleyici: Guncelleyici
+    private var sekme = 0
     private lateinit var tvAlan: EditText
     private val tv = TvGonderici()
     private lateinit var tvListesi: LinearLayout
@@ -62,17 +68,27 @@ class MainActivity : AppCompatActivity() {
         )
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        sekme = savedInstanceState?.getInt("sekme") ?: 0
+        guncelleyici = Guncelleyici(this) { a, mesaj, _ -> guncelCiz(a, mesaj) }
         setContentView(arayuz())
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("sekme", sekme)
     }
 
     override fun onResume() {
         super.onResume()
         Durum.dinleyici = { s -> durumYazi.text = s; dugmeyiGuncelle() }
         Durum.sonCeviriDinleyici = { org, tr ->
-            sonYazi.text = if (tr.isBlank()) "(altyazı yok)" else "EN  $org\nTR  $tr"
-            sonYazi.visibility = View.VISIBLE
+            if (tr.isNotBlank()) {
+                sonYazi.text = tr
+                orijinalYazi.text = org
+            }
         }
         dugmeyiGuncelle()
+        guncelleyici.bak()
         sozlukDugmesi?.text = "Sözlüğü aç / düzenle (${Sozluk.al(this).boyut()})"
         bulunanTvler.clear()
         bulucu = TvBulucu(this, ::tvBulundu, ::tvKayboldu).also { it.baslat() }
@@ -89,6 +105,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         tv.kapat()
+        guncelleyici.kapat()
         super.onDestroy()
     }
 
@@ -122,11 +139,10 @@ class MainActivity : AppCompatActivity() {
         }
         icerik.forEach { ic.addView(it) }
         return MaterialCardView(this).apply {
-            radius = dp(24).toFloat()
+            radius = dp(22).toFloat()
             cardElevation = 0f
             setCardBackgroundColor(arka)
-            strokeWidth = dp(1)
-            strokeColor = renk(MR.attr.colorOutlineVariant)
+            strokeWidth = 0
             addView(ic)
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
         }
@@ -146,44 +162,113 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Ekran ----------
 
+    /** Üç sekme: Çevir (iş), Görünüm (altyazının nasıl durduğu), Ayarlar. Altta yüzen sekme çubuğu. */
     private fun arayuz(): View {
-        val kok = LinearLayout(this).apply {
+        val durum = durumSahnesi()
+        val sayfalar = listOf(
+            sayfa(durum, tvKarti(), kullanimKarti()),
+            sayfa(gorunumKarti(), denemeKarti()),
+            sayfa(secenekKarti(), sozlukKarti(), aralikKarti())
+        )
+        guncelSerit = LinearLayout(this)
+        val ust = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+            addView(ustBaslik())
+            addView(guncelSerit)
         }
-        kok.addView(ustBaslik())
-        kok.addView(
-            yazi("Xbox Remote Play görüntüsündeki İngilizce altyazıyı okur, Türkçeye çevirir ve TV'ye gönderir.", 14f, soluk = true)
-                .apply { setPadding(dp(4), dp(2), dp(4), dp(16)) }
-        )
-        kok.addView(durumKarti())
-        kok.addView(tvKarti())
-        kok.addView(denemeKarti())
-        kok.addView(secenekKarti())
-        kok.addView(sozlukKarti())
-        kok.addView(gorunumKarti())
-        kok.addView(aralikKarti())
-        kok.addView(kullanimKarti())
-        kok.addView(
-            yazi("© Mehmet Karadeniz, 2026-2027", 12f, soluk = true).apply {
-                gravity = Gravity.CENTER
-                alpha = 0.7f
-                setPadding(0, dp(8), 0, 0)
-            }
-        )
-        return ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            clipToPadding = false
+        val govde = FrameLayout(this)
+        sayfalar.forEach { govde.addView(it) }
+        val cubuk = sekmeCubugu(sayfalar)
+        govde.addView(cubuk, FrameLayout.LayoutParams(-2, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(14) })
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(renk(android.R.attr.colorBackground))
-            addView(kok)
+            addView(ust)
+            addView(govde, LinearLayout.LayoutParams(-1, 0, 1f))
             ViewCompat.setOnApplyWindowInsetsListener(this) { v, ins ->
                 val b = ins.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
                 )
                 v.setPadding(b.left, b.top, b.right, b.bottom)
+                // Klavye açıkken çubuk yazı alanını örtmesin
+                cubuk.visibility = if (ins.isVisible(WindowInsetsCompat.Type.ime())) View.GONE else View.VISIBLE
                 ins
             }
         }
+    }
+
+    private fun sayfa(vararg icerik: View): View {
+        val kok = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(100))
+        }
+        icerik.forEach { kok.addView(it) }
+        kok.addView(yazi("© Mehmet Karadeniz, 2026-2027", 12f, soluk = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        })
+        return ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(kok)
+        }
+    }
+
+    private fun sekmeCubugu(sayfalar: List<View>): View {
+        val cubuk = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = yuvarlak(renk(MR.attr.colorSurface), 32)
+            elevation = dp(12).toFloat()
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+        }
+        val parcalar = mutableListOf<Triple<LinearLayout, ImageView, TextView>>()
+        fun sec(n: Int) {
+            sekme = n
+            sayfalar.forEachIndexed { i, s -> s.visibility = if (i == n) View.VISIBLE else View.GONE }
+            parcalar.forEachIndexed { i, (kutu, ikon, ad) ->
+                val r = renk(if (i == n) MR.attr.colorPrimary else MR.attr.colorOnSurfaceVariant)
+                kutu.background = if (i == n) yuvarlak(renk(MR.attr.colorSecondaryContainer), 27) else null
+                kutu.isSelected = i == n
+                ikon.imageTintList = ColorStateList.valueOf(r)
+                ad.setTextColor(r)
+            }
+        }
+        listOf("Çevir" to R.drawable.ios_oynat, "Görünüm" to R.drawable.ios_yazi, "Ayarlar" to R.drawable.ios_ayar)
+            .forEachIndexed { i, (ad, ikon) ->
+                val resim = ImageView(this).apply { setImageResource(ikon) }
+                val metin = yazi(ad, 11f, kalin = true).apply { gravity = Gravity.CENTER }
+                val kutu = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    contentDescription = ad
+                    addView(resim, LinearLayout.LayoutParams(dp(23), dp(23)))
+                    addView(metin)
+                    setOnClickListener { sec(i) }
+                }
+                parcalar.add(Triple(kutu, resim, metin))
+                cubuk.addView(kutu, LinearLayout.LayoutParams(dp(98), -1))
+            }
+        sec(sekme)
+        return cubuk
+    }
+
+    private fun guncelCiz(asama: Guncelleyici.Asama, mesaj: String) {
+        guncelSerit.removeAllViews()
+        if (asama == Guncelleyici.Asama.YOK) return
+        val hazir = asama == Guncelleyici.Asama.HAZIR || asama == Guncelleyici.Asama.IZIN_GEREKLI
+        guncelSerit.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(52)
+            setPadding(dp(18), dp(8), dp(10), dp(8))
+            background = yuvarlak(renk(MR.attr.colorSecondaryContainer), 18)
+            addView(yazi(mesaj, 15f), LinearLayout.LayoutParams(0, -2, 1f))
+            if (hazir) addView(yazi("Güncelle", 15f, kalin = true).apply {
+                setTextColor(renk(MR.attr.colorOnPrimary))
+                background = yuvarlak(renk(MR.attr.colorPrimary), 18)
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+            })
+            if (hazir || asama == Guncelleyici.Asama.HATA) setOnClickListener { guncelleyici.dokun() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(6) })
     }
 
     /** Üst başlık: ad + sürüm, gece/gündüz, paylaş. */
@@ -193,14 +278,17 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(4), 0, dp(4))
         }
-        satir.addView(yazi("Altyazı", 28f, kalin = true))
+        satir.addView(yazi("Altyazı", 32f, kalin = true))
         satir.addView(
-            yazi("v${BuildConfig.VERSION_NAME}", 12f).apply {
-                background = yuvarlak(renk(MR.attr.colorSecondaryContainer), 12)
-                setTextColor(renk(MR.attr.colorOnSecondaryContainer))
-                setPadding(dp(10), dp(3), dp(10), dp(3))
+            // Sürüme dokununca güncelleme denetlenir
+            yazi("v${BuildConfig.VERSION_NAME}", 14f, soluk = true).apply {
+                gravity = Gravity.CENTER
+                minHeight = dp(44)
+                setPadding(dp(10), 0, dp(10), 0)
+                contentDescription = "Sürüm ${BuildConfig.VERSION_NAME}, güncellemeyi denetle"
+                setOnClickListener { guncelleyici.dokun() }
             },
-            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) }
+            LinearLayout.LayoutParams(-2, -2)
         )
         satir.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         satir.addView(
@@ -224,55 +312,89 @@ class MainActivity : AppCompatActivity() {
 
     private fun ikonDugme(ikon: Int, aciklama: String, tik: () -> Unit) = ImageButton(this).apply {
         setImageResource(ikon)
-        imageTintList = ColorStateList.valueOf(renk(MR.attr.colorOnSurfaceVariant))
+        imageTintList = ColorStateList.valueOf(renk(MR.attr.colorPrimary))
         contentDescription = aciklama
         scaleType = android.widget.ImageView.ScaleType.CENTER
         background = RippleDrawable(
             ColorStateList.valueOf(Color.argb(50, 128, 128, 128)),
-            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(renk(MR.attr.colorSurfaceVariant)) },
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(renk(MR.attr.colorSurface)) },
             null
         )
         setOnClickListener { tik() }
     }
 
-    /** Büyük başlat/durdur düğmesi, durum satırı ve son çeviri. */
-    private fun durumKarti(): View {
-        val yaziRengi = renk(MR.attr.colorOnPrimaryContainer)
+    /** Oyun ekranı gibi duran sahne: ortada başlat, altta son çeviri kullanıcının seçtiği yazıyla. */
+    private fun durumSahnesi(): View {
         durumNokta = View(this)
-        durumYazi = yazi("Hazır.", 15f, kalin = true).apply { setTextColor(yaziRengi) }
+        durumYazi = yazi("Hazır", 14f, kalin = true).apply { setTextColor(Color.WHITE) }
         val durumSatiri = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(durumNokta, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(10) })
+            setPadding(dp(18), dp(16), dp(18), 0)
+            addView(durumNokta, LinearLayout.LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(9) })
             addView(durumYazi, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        baslatDugme = MaterialButton(this).apply {
-            textSize = 17f
-            isAllCaps = false
-            cornerRadius = dp(18)
-            insetTop = 0
-            insetBottom = 0
+        baslatDugme = ImageButton(this).apply {
+            setImageResource(R.drawable.ios_oynat)
+            imageTintList = ColorStateList.valueOf(Color.rgb(40, 36, 96))
+            setPadding(dp(24), dp(24), dp(20), dp(24))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.argb(60, 88, 86, 214)),
+                GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }, null
+            )
             setOnClickListener { baslatDurdur() }
         }
-        baslatDugme.layoutParams = LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(14) }
+        baslatYazi = yazi("", 16f, kalin = true).apply { setTextColor(Color.WHITE); gravity = Gravity.CENTER }
+        val orta = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(baslatDugme, LinearLayout.LayoutParams(dp(80), dp(80)))
+            addView(baslatYazi, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+        }
+        orijinalYazi = yazi("", 13f).apply {
+            setTextColor(Color.argb(190, 255, 255, 255)); gravity = Gravity.CENTER; maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        sonYazi = yazi("Son çeviri burada görünür", 17f).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setTextColor(ayar.yaziRengi)
+            typeface = YaziTipleri.getir(this@MainActivity, ayar.yaziTipi)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = yuvarlak(ayar.arkaArgb(), 8)
+        }
+        val altyazi = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), 0, dp(16), dp(18))
+            addView(orijinalYazi)
+            addView(sonYazi, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+        }
+        val sahne = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(112, 92, 230), Color.rgb(52, 45, 140), Color.rgb(22, 20, 62))
+            ).apply { cornerRadius = dp(28).toFloat() }
+            addView(durumSatiri, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            addView(orta, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER).apply { bottomMargin = dp(14) })
+            addView(altyazi, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        }
         // Remote Play başlatmadan: ekranın fotoğrafını çek, çeviriyi telefonda gör
-        val fotoDugme = MaterialButton(this, null, MR.attr.materialButtonOutlinedStyle).apply {
-            text = "📷  Ekrandan fotoğraf çevir"
-            textSize = 15f
-            isAllCaps = false
-            cornerRadius = dp(18)
-            insetTop = 0
-            insetBottom = 0
+        val foto = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(60)
+            setPadding(dp(18), 0, dp(16), 0)
+            background = RippleDrawable(ColorStateList.valueOf(Color.argb(40, 128, 128, 128)), yuvarlak(yuzey(), 22), null)
+            fun ikon(r: Int, renk: Int) = ImageView(this@MainActivity).apply { setImageResource(r); imageTintList = ColorStateList.valueOf(renk) }
+            addView(ikon(R.drawable.ios_kamera, renk(MR.attr.colorPrimary)), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(14) })
+            addView(yazi("Ekranın fotoğrafını çevir", 16f), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ikon(R.drawable.ios_sag, renk(MR.attr.colorOutline)), LinearLayout.LayoutParams(dp(18), dp(18)))
             setOnClickListener { startActivity(Intent(this@MainActivity, FotoCeviriActivity::class.java)) }
         }
-        fotoDugme.layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) }
-        sonYazi = yazi("", 14f).apply {
-            setTextColor(yaziRengi)
-            visibility = View.GONE
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = yuvarlak(ColorUtils.setAlphaComponent(renk(MR.attr.colorSurface), 170), 14)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(sahne, LinearLayout.LayoutParams(-1, dp(290)))
+            addView(foto, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12); bottomMargin = dp(12) })
         }
-        return kart(renk(MR.attr.colorPrimaryContainer), durumSatiri, baslatDugme, fotoDugme, ust(sonYazi, 12))
     }
 
     private fun tvKarti(): View {
@@ -357,7 +479,7 @@ class MainActivity : AppCompatActivity() {
         bulunanTvler.values.forEach { c ->
             val secili = c.adres == ayar.tvAdresi
             val t = TextView(this).apply {
-                text = (if (secili) "✓ " else "📺 ") + c.ad
+                text = (if (secili) "✓ " else "") + c.ad
                 textSize = 14f
                 setPadding(dp(16), dp(10), dp(16), dp(10))
                 background = yuvarlak(renk(if (secili) MR.attr.colorPrimary else MR.attr.colorSurfaceVariant), 22)
@@ -452,7 +574,7 @@ class MainActivity : AppCompatActivity() {
         }
         return kart(
             yuzey(),
-            baslik("Deneme (Xbox'sız önizleme)", "Xbox bağlı olmadan TV'de nasıl göründüğüne bak. TV uygulaması açık ve yukarıda seçili olmalı"),
+            baslik("TV'de dene", "Xbox bağlı olmadan TV'de nasıl göründüğüne bak. Önce Çevir sekmesinden TV'yi seç"),
             satir(dugme("Altyazı", true) { altyazi() }, dugme("Telefon", true) { telefon() }, dugme("Bildirim", true) { bildirim() }),
             ust(satir(dugme("Hepsini göster", false) { altyazi(); telefon(); bildirim() }, dugme("Temizle", false) { temizle() }), 8),
             boyutKaydirici(Alan.TELEFON),
@@ -519,6 +641,9 @@ class MainActivity : AppCompatActivity() {
             onizleme.setTextColor(ayar.yaziRengi)
             onizleme.typeface = YaziTipleri.getir(this, ayar.yaziTipi)
             (onizleme.background as GradientDrawable).setColor(ayar.arkaArgb())
+            sonYazi.setTextColor(ayar.yaziRengi)
+            sonYazi.typeface = onizleme.typeface
+            sonYazi.background = yuvarlak(ayar.arkaArgb(), 8)
             if (bildir) {
                 if (Durum.calisiyor) Durum.stilDinleyici?.invoke()
                 else {
@@ -564,10 +689,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun kullanimKarti(): View {
         val adimlar = listOf(
-            "TV adresini yaz (TV uygulaması açık olmalı).",
+            "TV'de Altyazı'yı aç, yukarıdaki listeden TV'yi seç.",
             "Başlat'a bas, Microsoft hesabınla giriş yap ve Xbox'ı seç (Remote Play).",
             "Altında \"Bölge\" ile altyazı, telefon ve bildirim alanlarının okunacağı yeri çiz.",
-            "Xbox'sız denemek için aşağıdaki Deneme kartını kullan."
+            "Xbox'sız denemek için Görünüm sekmesindeki Deneme kartını kullan."
         )
         val liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         adimlar.forEachIndexed { i, s ->
@@ -693,13 +818,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun dugmeyiGuncelle() {
         val calisiyor = Durum.calisiyor
-        baslatDugme.text = if (calisiyor) "Durdur" else "Başlat"
-        baslatDugme.backgroundTintList =
-            ColorStateList.valueOf(renk(if (calisiyor) MR.attr.colorError else MR.attr.colorPrimary))
-        baslatDugme.setTextColor(renk(if (calisiyor) MR.attr.colorOnError else MR.attr.colorOnPrimary))
+        // Düğme her iki durumda da oyun ekranını açar; durdurma oradadır
+        baslatYazi.text = if (calisiyor) "Oyuna dön" else "Başlat"
+        baslatDugme.contentDescription = baslatYazi.text
         durumNokta.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (calisiyor) Color.rgb(46, 160, 67) else renk(MR.attr.colorOutline))
+            setColor(if (calisiyor) Color.rgb(52, 199, 89) else Color.argb(150, 255, 255, 255))
         }
     }
 

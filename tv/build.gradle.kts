@@ -11,8 +11,9 @@ android {
         applicationId = "com.karadeniz.altyazi.tv"
         minSdk = 26
         targetSdk = 33
-        versionCode = 9
-        versionName = "0.12.2"
+        // CI her derlemede artırır; uygulama yeni sürümü bu koddan anlar
+        versionCode = (System.getenv("SURUM_KODU") ?: "1000").toInt()
+        versionName = "0.13.0"
     }
 
     signingConfigs {

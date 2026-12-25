@@ -3,6 +3,7 @@ name: APK derle
 on:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'LICENSE', 'docs/**']
   workflow_dispatch:
 
 permissions:
@@ -27,6 +28,9 @@ jobs:
         id: surum
         run: echo "v=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
 
+      - name: Sürüm kodunu belirle
+        run: echo "SURUM_KODU=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
       - name: Birim testleri
         run: gradle :app:testDebugUnitTest --no-daemon
 
@@ -37,6 +41,9 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk "Altyazi-v${{ steps.surum.outputs.v }}.apk"
           cp tv/build/outputs/apk/debug/tv-debug.apk "AltyaziTV-v${{ steps.surum.outputs.v }}.apk"
+          bash .github/araclar/surum-yaz.sh "Altyazi-v${{ steps.surum.outputs.v }}.apk" "${{ steps.surum.outputs.v }}" "$SURUM_KODU" surum.json
+          TV=$(grep -oP 'versionName = "\K[^"]+' tv/build.gradle.kts)
+          bash .github/araclar/surum-yaz.sh "AltyaziTV-v${{ steps.surum.outputs.v }}.apk" "$TV" "$SURUM_KODU" surum-tv.json
 
       - uses: actions/upload-artifact@v4
         with:
@@ -52,6 +59,9 @@ jobs:
           files: |
             Altyazi-v${{ steps.surum.outputs.v }}.apk
             AltyaziTV-v${{ steps.surum.outputs.v }}.apk
+            surum.json
+            surum-tv.json
+          make_latest: true
           body: |
             Altyazi = telefon uygulaması, AltyaziTV = Android TV uygulaması.
             © Mehmet Karadeniz, 2026-2027
