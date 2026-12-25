@@ -24,7 +24,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: telefon
+      - name: p34
         if: steps.derle.outcome == 'success'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
@@ -35,8 +35,8 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 .github/araclar/ekran.py 'kur=app/build/outputs/apk/debug/app-debug.apk' 'ac=com.karadeniz.altyazi/.MainActivity' 'cek=1' 'tik=Gündüz' 'cek=2' 'tik=Gece' 'cek=2b' 'tik=Görünüm' 'cek=3-gorunum' 'tik=Ayarlar' 'cek=4-ayarlar' 'agac=agac' > ekran/telefon.log 2>&1
-      - name: tv
+          script: python3 .github/araclar/ekran.py 'kur=app/build/outputs/apk/debug/app-debug.apk' 'sh=appops set com.karadeniz.altyazi REQUEST_INSTALL_PACKAGES allow' 'sh=dumpsys package com.karadeniz.altyazi | grep versionCode' 'ac=com.karadeniz.altyazi/.MainActivity' 'bekle=25' 'cek=ga-1' 'agac=ga' 'tik=Güncelle' 'bekle=12' 'cek=ga-2' 'sh=dumpsys package com.karadeniz.altyazi | grep versionCode' 'tik=Update' 'tik=UPDATE' 'bekle=12' 'sh=dumpsys package com.karadeniz.altyazi | grep -E "versionCode|installerPackage"' 'ac=com.karadeniz.altyazi/.MainActivity' 'bekle=6' 'cek=ga-3' > ekran/p34.log 2>&1
+      - name: t34
         if: steps.derle.outcome == 'success'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
@@ -47,7 +47,7 @@ jobs:
           profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 .github/araclar/ekran.py 'kur=tv/build/outputs/apk/debug/tv-debug.apk' 'ac=com.karadeniz.altyazi.tv/.TvActivity' 'cek=tv1' 'sh=input keyevent 20' 'sh=input keyevent 20' 'cek=tv2' 'sh=input keyevent 23' 'bekle=3' 'cek=tv3' 'agac=tvagac' > ekran/tv.log 2>&1
+          script: python3 .github/araclar/ekran.py 'kur=tv/build/outputs/apk/debug/tv-debug.apk' 'sh=appops set com.karadeniz.altyazi.tv REQUEST_INSTALL_PACKAGES allow' 'sh=dumpsys package com.karadeniz.altyazi.tv | grep versionCode' 'ac=com.karadeniz.altyazi.tv/.TvActivity' 'bekle=25' 'cek=gb-1' 'agac=gb' 'sh=input keyevent 20' 'sh=input keyevent 20' 'sh=input keyevent 23' 'bekle=12' 'cek=gb-2' 'sh=dumpsys package com.karadeniz.altyazi.tv | grep versionCode' 'tik=Update' 'tik=UPDATE' 'bekle=12' 'sh=dumpsys package com.karadeniz.altyazi.tv | grep -E "versionCode|installerPackage"' 'ac=com.karadeniz.altyazi.tv/.TvActivity' 'bekle=6' 'cek=gb-3' > ekran/t34.log 2>&1
       - name: sonucu gonder
         if: always()
         run: |
