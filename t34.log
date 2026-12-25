@@ -1,0 +1,51 @@
+>> kur=tv/build/outputs/apk/debug/tv-debug.apk
+CompletedProcess(args=['adb', 'install', '-r', '-g', 'tv/build/outputs/apk/debug/tv-debug.apk'], returncode=0, stdout='Performing Streamed Install\nSuccess\n', stderr='')
+>> sh=appops set com.karadeniz.altyazi.tv REQUEST_INSTALL_PACKAGES allow
+
+>> sh=dumpsys package com.karadeniz.altyazi.tv | grep versionCode
+    versionCode=1000 minSdk=26 targetSdk=33
+
+>> ac=com.karadeniz.altyazi.tv/.TvActivity
+Starting: Intent { cmp=com.karadeniz.altyazi.tv/.TvActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.karadeniz.altyazi.tv/.TvActivity
+TotalTime: 1158
+WaitTime: 1164
+Complete
+
+>> bekle=25
+>> cek=gb-1
+>> agac=gb
+>> sh=input keyevent 20
+
+>> sh=input keyevent 20
+
+>> sh=input keyevent 23
+
+>> bekle=12
+>> cek=gb-2
+>> sh=dumpsys package com.karadeniz.altyazi.tv | grep versionCode
+    versionCode=1044 minSdk=26 targetSdk=33
+
+>> tik=Update
+tik Update None
+>> tik=UPDATE
+tik UPDATE None
+>> bekle=12
+>> sh=dumpsys package com.karadeniz.altyazi.tv | grep -E "versionCode|installerPackage"
+    versionCode=1044 minSdk=26 targetSdk=33
+    installerPackageName=com.karadeniz.altyazi.tv
+    installerPackageUid=10122
+
+>> ac=com.karadeniz.altyazi.tv/.TvActivity
+Starting: Intent { cmp=com.karadeniz.altyazi.tv/.TvActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.karadeniz.altyazi.tv/.TvActivity
+TotalTime: 649
+WaitTime: 656
+Complete
+
+>> bekle=6
+>> cek=gb-3
