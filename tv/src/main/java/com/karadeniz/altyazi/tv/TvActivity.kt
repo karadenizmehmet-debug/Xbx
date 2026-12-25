@@ -76,11 +76,18 @@ class TvActivity : Activity() {
         val sol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(LinearLayout(context).apply {
-                gravity = Gravity.BOTTOM
+                gravity = Gravity.CENTER_VERTICAL
                 addView(yazi("Altyazı TV", 28f, on, true))
-                addView(yazi("v${BuildConfig.VERSION_NAME}", 15f, soluk).apply { setPadding(dp(10), 0, 0, dp(3)) })
+                addView(yazi("v${BuildConfig.VERSION_NAME}", 15f, soluk).apply { setPadding(dp(10), dp(6), 0, 0) },
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                addView(yuvarlakDugme(if (gece) R.drawable.ios_gunes else R.drawable.ios_ay,
+                    if (gece) "Gündüz moduna geç" else "Gece moduna geç") {
+                    p.edit().putBoolean("gece", !gece).apply()
+                    recreate()
+                })
+                addView(yuvarlakDugme(R.drawable.ios_paylas, "Uygulamayı paylaş") { paylas() })
             })
-            addView(yazi("Bu TV'nin adresi", 16f, soluk).apply { setPadding(0, dp(34), 0, 0) })
+            addView(yazi("Bu TV'nin adresi", 16f, soluk).apply { setPadding(0, dp(30), 0, 0) })
         }
         adresYazi = yazi("", 38f, on, true)
         sol.addView(adresYazi)
@@ -130,13 +137,7 @@ class TvActivity : Activity() {
                 AltyaziServisi.testSonucu = "bu TV'de ekran yakalama izni ekranı yok"
             }
         })
-        liste.addView(satir(if (gece) R.drawable.ios_gunes else R.drawable.ios_ay,
-            if (gece) "Gündüz modu" else "Gece modu", "Bu ekranın görünümünü değiştir") {
-            p.edit().putBoolean("gece", !gece).apply()
-            recreate()
-        })
         liste.addView(guncelSatir)
-        liste.addView(satir(R.drawable.ios_paylas, "Paylaş", "Uygulamanın indirme bağlantısını gönder") { paylas() })
         liste.addView(yazi("Bu ekranı kapatabilirsin. Uygulama arka planda çalışır ve TV açılınca kendiliğinden başlar.", 14f, soluk)
             .apply { setPadding(dp(8), dp(12), dp(8), 0) })
 
@@ -185,6 +186,23 @@ class TvActivity : Activity() {
     private fun yaz(s: Pair<View, TextView>, iyi: Boolean, metin: String) {
         s.first.background = sekil(if (iyi) Color.rgb(48, 209, 88) else Color.rgb(255, 69, 58), 6)
         s.second.text = metin
+    }
+
+    private fun yuvarlakDugme(ikon: Int, aciklama: String, tik: () -> Unit) = ImageView(this).apply {
+        setImageResource(ikon)
+        contentDescription = aciklama
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        isFocusable = true
+        isClickable = true
+        val mor = if (gece) Color.rgb(169, 166, 255) else Color.rgb(84, 81, 201)
+        fun boya(odak: Boolean) {
+            background = sekil(if (odak) mor else kart, 24)
+            imageTintList = ColorStateList.valueOf(if (!odak) mor else if (gece) Color.rgb(16, 14, 34) else Color.WHITE)
+        }
+        boya(false)
+        setOnFocusChangeListener { _, o -> boya(o) }
+        setOnClickListener { tik() }
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) }
     }
 
     /** tvOS satırı: odaklanınca beyazlaşır ve öne çıkar. */

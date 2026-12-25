@@ -217,7 +217,7 @@ class MainActivity : AppCompatActivity() {
     private fun sekmeCubugu(sayfalar: List<View>): View {
         val cubuk = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = yuvarlak(renk(MR.attr.colorSurface), 32)
+            background = yuvarlak(renk(MR.attr.colorSurfaceVariant), 32).apply { setStroke(dp(1), renk(MR.attr.colorOutlineVariant)) }
             elevation = dp(12).toFloat()
             setPadding(dp(5), dp(5), dp(5), dp(5))
         }
@@ -293,7 +293,7 @@ class MainActivity : AppCompatActivity() {
         satir.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         satir.addView(
             ikonDugme(
-                if (ayar.geceModu) R.drawable.ic_gunduz else R.drawable.ic_gece,
+                if (ayar.geceModu) R.drawable.ios_gunes else R.drawable.ios_ay,
                 if (ayar.geceModu) "Gündüz moduna geç" else "Gece moduna geç"
             ) {
                 ayar.geceModu = !ayar.geceModu
@@ -304,7 +304,7 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) }
         )
         satir.addView(
-            ikonDugme(R.drawable.ic_paylas, "Paylaş") { paylas() },
+            ikonDugme(R.drawable.ios_paylas, "Paylaş") { paylas() },
             LinearLayout.LayoutParams(dp(44), dp(44))
         )
         return satir
@@ -558,6 +558,7 @@ class MainActivity : AppCompatActivity() {
             fun yaz(n: Int) { baslik.text = "${a.ad} çeviri boyutu: %$n" }
             yaz(ayar.alanBoyut(a))
             val k = Slider(this).apply {
+                isTickVisible = false
                 valueFrom = 80f; valueTo = 250f; stepSize = 5f
                 value = ayar.alanBoyut(a).toFloat().coerceIn(80f, 250f)
                 addOnChangeListener { _, v, kullanici ->
@@ -772,6 +773,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(14), 0, 0)
         }
         val s = Slider(this).apply {
+                isTickVisible = false
             stepSize = 1f
             valueFrom = enAz.toFloat()
             valueTo = enCok.toFloat()
